@@ -18,7 +18,7 @@ func TestHealthCheck(t *testing.T) {
 	router := SetupRouter()
 
 	w := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/health", nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/health", nil)
 	router.ServeHTTP(w, req)
 
 	if w.Code != http.StatusOK {
