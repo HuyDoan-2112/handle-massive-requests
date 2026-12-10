@@ -9,7 +9,7 @@
 | `GET /api/v1/tickets?from=&to=&date=` | search | index scan on `idx_tickets_route_time` |
 | `GET /api/v1/tickets/:id` | get | primary key lookup |
 | `POST /api/v1/tickets` | create | insert, check constraints |
-| `PATCH /api/v1/tickets/:id` | update | `COALESCE` update |
+| `PUT /api/v1/tickets/:id` | update | `COALESCE` update |
 | `DELETE /api/v1/tickets/:id` | delete | delete by primary key |
 
 ## Load test

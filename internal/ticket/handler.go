@@ -33,7 +33,7 @@ func (h *Handler) RegisterRoutes(rg *gin.RouterGroup) {
 	tickets.GET("", h.search)
 	tickets.POST("", h.create)
 	tickets.GET("/:id", h.get)
-	tickets.PATCH("/:id", h.update)
+	tickets.PUT("/:id", h.update)
 	tickets.DELETE("/:id", h.delete)
 }
 

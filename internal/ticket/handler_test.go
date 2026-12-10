@@ -138,7 +138,7 @@ func TestUpdateTicketPassesOnlyGivenFields(t *testing.T) {
 	t.Parallel()
 
 	svc := &fakeService{}
-	w := serve(svc, http.MethodPatch, "/api/v1/tickets/"+uuid.NewString(), `{"status":"sold"}`)
+	w := serve(svc, http.MethodPut, "/api/v1/tickets/"+uuid.NewString(), `{"status":"sold"}`)
 
 	if w.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200; body %s", w.Code, w.Body)
@@ -160,7 +160,7 @@ func TestErrorStatus(t *testing.T) {
 	}{
 		{"bad id", nil, http.MethodGet, "/api/v1/tickets/42", http.StatusBadRequest},
 		{"not found", ErrNotFound, http.MethodGet, id, http.StatusNotFound},
-		{"database check", ErrInvalid, http.MethodPatch, id, http.StatusBadRequest},
+		{"database check", ErrInvalid, http.MethodPut, id, http.StatusBadRequest},
 		{"unexpected", errors.New("connection reset"), http.MethodDelete, id, http.StatusInternalServerError},
 		{"deleted", nil, http.MethodDelete, id, http.StatusNoContent},
 	}

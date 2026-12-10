@@ -41,7 +41,7 @@
   <text x="760" y="216" text-anchor="middle" font-size="12" fill="#334155">pgx.CollectRows</text>
 
   <text x="610" y="290" text-anchor="middle" font-size="12" fill="#065f46">Ticket model · Filter · Patch · ErrNotFound · ErrInvalid</text>
-  <text x="610" y="312" text-anchor="middle" font-size="12" fill="#065f46">GET, POST /tickets · GET, PATCH, DELETE /tickets/:id</text>
+  <text x="610" y="312" text-anchor="middle" font-size="12" fill="#065f46">GET, POST /tickets · GET, PUT, DELETE /tickets/:id</text>
 
   <path d="M890,160 L890,240 A60,14 0 0 0 1010,240 L1010,160" fill="#ede9fe" stroke="#7c3aed"/>
   <ellipse cx="950" cy="160" rx="60" ry="14" fill="#ede9fe" stroke="#7c3aed"/>
