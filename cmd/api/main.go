@@ -4,15 +4,16 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/HuyDoan-2112/cdc-cache-invalidation/internal/config"
-	"github.com/HuyDoan-2112/cdc-cache-invalidation/internal/db"
-	"github.com/HuyDoan-2112/cdc-cache-invalidation/internal/handler"
 	"log"
 	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
 	"time"
+
+	"github.com/HuyDoan-2112/cdc-cache-invalidation/internal/config"
+	"github.com/HuyDoan-2112/cdc-cache-invalidation/internal/db"
+	"github.com/HuyDoan-2112/cdc-cache-invalidation/internal/handler"
 )
 
 func main() {
