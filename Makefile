@@ -1,7 +1,7 @@
 .PHONY: run test fmt lint check tidy up down reset db-tables
 
 run:
-	go run ./cmd/api
+	@set -a; [ ! -f .env ] || . ./.env; set +a; go run ./cmd/api
 
 test:
 	go test ./...

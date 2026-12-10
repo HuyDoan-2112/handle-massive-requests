@@ -26,7 +26,7 @@ func main() {
 }
 
 func run(ctx context.Context) error {
-	cfg, err := config.LoadConfig()
+	cfg, err := config.Load()
 	if err != nil {
 		return err
 	}
@@ -42,7 +42,7 @@ func run(ctx context.Context) error {
 	}()
 
 	srv := &http.Server{
-		Addr:              fmt.Sprintf(":%s", cfg.Port),
+		Addr:              fmt.Sprintf(":%d", cfg.Port),
 		Handler:           handler.SetupRouter(),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
