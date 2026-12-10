@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"github.com/HuyDoan-2112/cdc-cache-invalidation/internal/config"
 	"github.com/HuyDoan-2112/cdc-cache-invalidation/internal/db"
-	"github.com/HuyDoan-2112/cdc-cache-invalidation/internal/httpapi"
+	"github.com/HuyDoan-2112/cdc-cache-invalidation/internal/handler"
 	"log"
 	"net/http"
 	"os"
@@ -28,7 +28,7 @@ func main() {
 
 	srv := &http.Server{
 		Addr:              fmt.Sprintf(":%s", cfg.Port),
-		Handler:           httpapi.SetupRouter(),
+		Handler:           handler.SetupRouter(),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 

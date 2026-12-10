@@ -8,7 +8,7 @@
 
 ```
 cmd/api/            entrypoint (main.go): starts the HTTP server
-internal/httpapi/   routes + handlers (and their tests)
+internal/handler/   routes + handlers (and their tests)
 internal/ticket/    ticket domain model
 deploy/             docker-compose for local infra
 ```
