@@ -17,7 +17,7 @@ func SetupRouter(tickets TicketService) *gin.Engine {
 	v1.GET("/tickets", h.search)
 	v1.POST("/tickets", h.create)
 	v1.GET("/tickets/:id", h.get)
-	v1.PATCH("/tickets/:id", h.update)
+	v1.UPDATE("/tickets/:id", h.update)
 	v1.DELETE("/tickets/:id", h.delete)
 
 	return r
