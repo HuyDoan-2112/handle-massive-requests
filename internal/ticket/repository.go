@@ -1,4 +1,4 @@
-package repository
+package ticket
 
 import (
 	"context"
@@ -10,8 +10,6 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
-
-	"github.com/HuyDoan-2112/cdc-cache-invalidation/internal/ticket"
 )
 
 const ticketColumns = `id, name, status, departure_location, destination, price,
@@ -19,15 +17,15 @@ const ticketColumns = `id, name, status, departure_location, destination, price,
 
 const checkViolation = "23514"
 
-type TicketRepository struct {
+type Repository struct {
 	pool *pgxpool.Pool
 }
 
-func NewTicketRepository(pool *pgxpool.Pool) *TicketRepository {
-	return &TicketRepository{pool: pool}
+func NewRepository(pool *pgxpool.Pool) *Repository {
+	return &Repository{pool: pool}
 }
 
-func (r *TicketRepository) Search(ctx context.Context, f ticket.Filter) ([]ticket.Ticket, error) {
+func (r *Repository) Search(ctx context.Context, f Filter) ([]Ticket, error) {
 	var where []string
 	var args []any
 	add := func(cond string, arg any) {
@@ -63,12 +61,12 @@ func (r *TicketRepository) Search(ctx context.Context, f ticket.Filter) ([]ticke
 	return tickets, nil
 }
 
-func (r *TicketRepository) Get(ctx context.Context, id uuid.UUID) (ticket.Ticket, error) {
+func (r *Repository) Get(ctx context.Context, id uuid.UUID) (Ticket, error) {
 	rows, _ := r.pool.Query(ctx, "SELECT "+ticketColumns+" FROM tickets WHERE id = $1", id)
 	return collectOne(rows, "get ticket")
 }
 
-func (r *TicketRepository) Create(ctx context.Context, t ticket.Ticket) (ticket.Ticket, error) {
+func (r *Repository) Create(ctx context.Context, t Ticket) (Ticket, error) {
 	rows, _ := r.pool.Query(ctx, `
 		INSERT INTO tickets (name, status, departure_location, destination, price, ticket_type, time_start, time_end)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
@@ -77,7 +75,7 @@ func (r *TicketRepository) Create(ctx context.Context, t ticket.Ticket) (ticket.
 	return collectOne(rows, "create ticket")
 }
 
-func (r *TicketRepository) Update(ctx context.Context, id uuid.UUID, p ticket.Patch) (ticket.Ticket, error) {
+func (r *Repository) Update(ctx context.Context, id uuid.UUID, p Patch) (Ticket, error) {
 	rows, _ := r.pool.Query(ctx, `
 		UPDATE tickets SET
 			name               = COALESCE($2, name),
@@ -95,19 +93,19 @@ func (r *TicketRepository) Update(ctx context.Context, id uuid.UUID, p ticket.Pa
 	return collectOne(rows, "update ticket")
 }
 
-func (r *TicketRepository) Delete(ctx context.Context, id uuid.UUID) error {
+func (r *Repository) Delete(ctx context.Context, id uuid.UUID) error {
 	tag, err := r.pool.Exec(ctx, "DELETE FROM tickets WHERE id = $1", id)
 	if err != nil {
 		return fmt.Errorf("delete ticket: %w", err)
 	}
 	if tag.RowsAffected() == 0 {
-		return ticket.ErrNotFound
+		return ErrNotFound
 	}
 	return nil
 }
 
-func scanTicket(row pgx.CollectableRow) (ticket.Ticket, error) {
-	var t ticket.Ticket
+func scanTicket(row pgx.CollectableRow) (Ticket, error) {
+	var t Ticket
 	err := row.Scan(&t.ID, &t.Name, &t.Status, &t.DepartureLocation, &t.Destination, &t.Price,
 		&t.Type, &t.TimeStart, &t.TimeEnd, &t.CreatedAt, &t.UpdatedAt)
 	t.TimeStart, t.TimeEnd = t.TimeStart.UTC(), t.TimeEnd.UTC()
@@ -115,17 +113,17 @@ func scanTicket(row pgx.CollectableRow) (ticket.Ticket, error) {
 	return t, err
 }
 
-func collectOne(rows pgx.Rows, op string) (ticket.Ticket, error) {
+func collectOne(rows pgx.Rows, op string) (Ticket, error) {
 	t, err := pgx.CollectExactlyOneRow(rows, scanTicket)
 	var pgErr *pgconn.PgError
 	switch {
 	case err == nil:
 		return t, nil
 	case errors.Is(err, pgx.ErrNoRows):
-		return ticket.Ticket{}, ticket.ErrNotFound
+		return Ticket{}, ErrNotFound
 	case errors.As(err, &pgErr) && pgErr.Code == checkViolation:
-		return ticket.Ticket{}, fmt.Errorf("%w: %s", ticket.ErrInvalid, pgErr.ConstraintName)
+		return Ticket{}, fmt.Errorf("%w: %s", ErrInvalid, pgErr.ConstraintName)
 	default:
-		return ticket.Ticket{}, fmt.Errorf("%s: %w", op, err)
+		return Ticket{}, fmt.Errorf("%s: %w", op, err)
 	}
 }

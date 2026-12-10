@@ -8,8 +8,7 @@ import (
 	"github.com/HuyDoan-2112/cdc-cache-invalidation/internal/config"
 	"github.com/HuyDoan-2112/cdc-cache-invalidation/internal/db"
 	"github.com/HuyDoan-2112/cdc-cache-invalidation/internal/handler"
-	"github.com/HuyDoan-2112/cdc-cache-invalidation/internal/repository"
-	"github.com/HuyDoan-2112/cdc-cache-invalidation/internal/service"
+	"github.com/HuyDoan-2112/cdc-cache-invalidation/internal/ticket"
 )
 
 func main() {
@@ -23,7 +22,9 @@ func main() {
 		log.Fatalf("connect database: %v", err)
 	}
 
-	tickets := service.NewTicketService(repository.NewTicketRepository(pool))
+	repo := ticket.NewRepository(pool)
+	svc := ticket.NewService(repo)
+	tickets := ticket.NewHandler(svc)
 	r := handler.SetupRouter(tickets)
 	if err := r.Run(fmt.Sprintf(":%d", cfg.Port)); err != nil {
 		pool.Close()

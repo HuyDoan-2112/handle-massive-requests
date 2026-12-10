@@ -1,56 +1,63 @@
-package handler
+package ticket
 
 import (
 	"context"
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
-
-	"github.com/HuyDoan-2112/cdc-cache-invalidation/internal/ticket"
 )
 
 type fakeService struct {
-	filter  ticket.Filter
-	created ticket.Ticket
-	patch   ticket.Patch
+	filter  Filter
+	created Ticket
+	patch   Patch
 	err     error
 }
 
-func (f *fakeService) Search(_ context.Context, filter ticket.Filter) ([]ticket.Ticket, error) {
+func (f *fakeService) Search(_ context.Context, filter Filter) ([]Ticket, error) {
 	f.filter = filter
 	return nil, f.err
 }
 
-func (f *fakeService) Get(_ context.Context, id uuid.UUID) (ticket.Ticket, error) {
-	return ticket.Ticket{ID: id}, f.err
+func (f *fakeService) Get(_ context.Context, id uuid.UUID) (Ticket, error) {
+	return Ticket{ID: id}, f.err
 }
 
-func (f *fakeService) Create(_ context.Context, t ticket.Ticket) (ticket.Ticket, error) {
+func (f *fakeService) Create(_ context.Context, t Ticket) (Ticket, error) {
 	f.created = t
 	t.ID = uuid.New()
 	return t, f.err
 }
 
-func (f *fakeService) Update(_ context.Context, id uuid.UUID, p ticket.Patch) (ticket.Ticket, error) {
+func (f *fakeService) Update(_ context.Context, id uuid.UUID, p Patch) (Ticket, error) {
 	f.patch = p
-	return ticket.Ticket{ID: id}, f.err
+	return Ticket{ID: id}, f.err
 }
 
 func (f *fakeService) Delete(context.Context, uuid.UUID) error {
 	return f.err
 }
 
-func serve(svc TicketService, method, target, body string) *httptest.ResponseRecorder {
+func serve(svc ticketService, method, target, body string) *httptest.ResponseRecorder {
 	req := httptest.NewRequestWithContext(context.Background(), method, target, strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	w := httptest.NewRecorder()
-	SetupRouter(svc).ServeHTTP(w, req)
+	r := gin.New()
+	NewHandler(svc).RegisterRoutes(r.Group("/api/v1"))
+	r.ServeHTTP(w, req)
 	return w
+}
+
+func TestMain(m *testing.M) {
+	gin.SetMode(gin.TestMode)
+	os.Exit(m.Run())
 }
 
 const validTicket = `{
@@ -72,7 +79,7 @@ func TestCreateTicket(t *testing.T) {
 	if w.Code != http.StatusCreated {
 		t.Fatalf("status = %d, want 201; body %s", w.Code, w.Body)
 	}
-	if svc.created.Price.String() != "129.99" || svc.created.Type != ticket.TypeEconomy {
+	if svc.created.Price.String() != "129.99" || svc.created.Type != TypeEconomy {
 		t.Errorf("created = %+v", svc.created)
 	}
 	if !strings.Contains(w.Body.String(), `"price":"129.99"`) {
@@ -136,7 +143,7 @@ func TestUpdateTicketPassesOnlyGivenFields(t *testing.T) {
 	if w.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200; body %s", w.Code, w.Body)
 	}
-	if svc.patch.Status == nil || *svc.patch.Status != ticket.StatusSold || svc.patch.Name != nil {
+	if svc.patch.Status == nil || *svc.patch.Status != StatusSold || svc.patch.Name != nil {
 		t.Errorf("patch = %+v, want only status", svc.patch)
 	}
 }
@@ -152,8 +159,8 @@ func TestErrorStatus(t *testing.T) {
 		want         int
 	}{
 		{"bad id", nil, http.MethodGet, "/api/v1/tickets/42", http.StatusBadRequest},
-		{"not found", ticket.ErrNotFound, http.MethodGet, id, http.StatusNotFound},
-		{"database check", ticket.ErrInvalid, http.MethodPatch, id, http.StatusBadRequest},
+		{"not found", ErrNotFound, http.MethodGet, id, http.StatusNotFound},
+		{"database check", ErrInvalid, http.MethodPatch, id, http.StatusBadRequest},
 		{"unexpected", errors.New("connection reset"), http.MethodDelete, id, http.StatusInternalServerError},
 		{"deleted", nil, http.MethodDelete, id, http.StatusNoContent},
 	}

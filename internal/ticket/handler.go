@@ -1,4 +1,4 @@
-package handler
+package ticket
 
 import (
 	"context"
@@ -10,20 +10,31 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/shopspring/decimal"
-
-	"github.com/HuyDoan-2112/cdc-cache-invalidation/internal/ticket"
 )
 
-type TicketService interface {
-	Search(ctx context.Context, f ticket.Filter) ([]ticket.Ticket, error)
-	Get(ctx context.Context, id uuid.UUID) (ticket.Ticket, error)
-	Create(ctx context.Context, t ticket.Ticket) (ticket.Ticket, error)
-	Update(ctx context.Context, id uuid.UUID, p ticket.Patch) (ticket.Ticket, error)
+type ticketService interface {
+	Search(ctx context.Context, f Filter) ([]Ticket, error)
+	Get(ctx context.Context, id uuid.UUID) (Ticket, error)
+	Create(ctx context.Context, t Ticket) (Ticket, error)
+	Update(ctx context.Context, id uuid.UUID, p Patch) (Ticket, error)
 	Delete(ctx context.Context, id uuid.UUID) error
 }
 
-type ticketHandler struct {
-	svc TicketService
+type Handler struct {
+	svc ticketService
+}
+
+func NewHandler(svc ticketService) *Handler {
+	return &Handler{svc: svc}
+}
+
+func (h *Handler) RegisterRoutes(rg *gin.RouterGroup) {
+	tickets := rg.Group("/tickets")
+	tickets.GET("", h.search)
+	tickets.POST("", h.create)
+	tickets.GET("/:id", h.get)
+	tickets.PATCH("/:id", h.update)
+	tickets.DELETE("/:id", h.delete)
 }
 
 type searchQuery struct {
@@ -36,33 +47,33 @@ type searchQuery struct {
 
 type createRequest struct {
 	Name              string           `json:"name" binding:"required"`
-	Status            ticket.Status    `json:"status" binding:"omitempty,oneof=available reserved sold cancelled"`
+	Status            Status           `json:"status" binding:"omitempty,oneof=available reserved sold cancelled"`
 	DepartureLocation string           `json:"departure_location" binding:"required"`
 	Destination       string           `json:"destination" binding:"required"`
 	Price             *decimal.Decimal `json:"price" binding:"required"`
-	Type              ticket.Type      `json:"ticket_type" binding:"required,oneof=BasicEconomy Economy PremiumEconomy Business First"`
+	Type              Type             `json:"ticket_type" binding:"required,oneof=BasicEconomy Economy PremiumEconomy Business First"`
 	TimeStart         time.Time        `json:"time_start" binding:"required"`
 	TimeEnd           time.Time        `json:"time_end" binding:"required"`
 }
 
 type updateRequest struct {
 	Name              *string          `json:"name" binding:"omitempty,min=1"`
-	Status            *ticket.Status   `json:"status" binding:"omitempty,oneof=available reserved sold cancelled"`
+	Status            *Status          `json:"status" binding:"omitempty,oneof=available reserved sold cancelled"`
 	DepartureLocation *string          `json:"departure_location" binding:"omitempty,min=1"`
 	Destination       *string          `json:"destination" binding:"omitempty,min=1"`
 	Price             *decimal.Decimal `json:"price"`
-	Type              *ticket.Type     `json:"ticket_type" binding:"omitempty,oneof=BasicEconomy Economy PremiumEconomy Business First"`
+	Type              *Type            `json:"ticket_type" binding:"omitempty,oneof=BasicEconomy Economy PremiumEconomy Business First"`
 	TimeStart         *time.Time       `json:"time_start"`
 	TimeEnd           *time.Time       `json:"time_end"`
 }
 
-func (h *ticketHandler) search(c *gin.Context) {
+func (h *Handler) search(c *gin.Context) {
 	var q searchQuery
 	if err := c.ShouldBindQuery(&q); err != nil {
 		badRequest(c, err)
 		return
 	}
-	f := ticket.Filter{From: q.From, To: q.To, Limit: q.Limit, Offset: q.Offset}
+	f := Filter{From: q.From, To: q.To, Limit: q.Limit, Offset: q.Offset}
 	if !q.Date.IsZero() {
 		f.Date = &q.Date
 	}
@@ -73,12 +84,12 @@ func (h *ticketHandler) search(c *gin.Context) {
 		return
 	}
 	if tickets == nil {
-		tickets = []ticket.Ticket{}
+		tickets = []Ticket{}
 	}
 	c.JSON(http.StatusOK, gin.H{"tickets": tickets})
 }
 
-func (h *ticketHandler) get(c *gin.Context) {
+func (h *Handler) get(c *gin.Context) {
 	id, ok := ticketID(c)
 	if !ok {
 		return
@@ -91,13 +102,13 @@ func (h *ticketHandler) get(c *gin.Context) {
 	c.JSON(http.StatusOK, t)
 }
 
-func (h *ticketHandler) create(c *gin.Context) {
+func (h *Handler) create(c *gin.Context) {
 	var req createRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		badRequest(c, err)
 		return
 	}
-	t, err := h.svc.Create(c.Request.Context(), ticket.Ticket{
+	t, err := h.svc.Create(c.Request.Context(), Ticket{
 		Name:              req.Name,
 		Status:            req.Status,
 		DepartureLocation: req.DepartureLocation,
@@ -114,7 +125,7 @@ func (h *ticketHandler) create(c *gin.Context) {
 	c.JSON(http.StatusCreated, t)
 }
 
-func (h *ticketHandler) update(c *gin.Context) {
+func (h *Handler) update(c *gin.Context) {
 	id, ok := ticketID(c)
 	if !ok {
 		return
@@ -124,7 +135,7 @@ func (h *ticketHandler) update(c *gin.Context) {
 		badRequest(c, err)
 		return
 	}
-	t, err := h.svc.Update(c.Request.Context(), id, ticket.Patch(req))
+	t, err := h.svc.Update(c.Request.Context(), id, Patch(req))
 	if err != nil {
 		writeError(c, err)
 		return
@@ -132,7 +143,7 @@ func (h *ticketHandler) update(c *gin.Context) {
 	c.JSON(http.StatusOK, t)
 }
 
-func (h *ticketHandler) delete(c *gin.Context) {
+func (h *Handler) delete(c *gin.Context) {
 	id, ok := ticketID(c)
 	if !ok {
 		return
@@ -159,9 +170,9 @@ func badRequest(c *gin.Context, err error) {
 
 func writeError(c *gin.Context, err error) {
 	switch {
-	case errors.Is(err, ticket.ErrNotFound):
+	case errors.Is(err, ErrNotFound):
 		c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
-	case errors.Is(err, ticket.ErrInvalid):
+	case errors.Is(err, ErrInvalid):
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 	default:
 		log.Printf("%s %s: %v", c.Request.Method, c.FullPath(), err)
