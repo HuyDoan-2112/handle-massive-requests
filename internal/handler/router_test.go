@@ -15,7 +15,7 @@ func TestMain(m *testing.M) {
 }
 
 func TestHealthCheck(t *testing.T) {
-	router := SetupRouter()
+	router := SetupRouter(nil)
 
 	w := httptest.NewRecorder()
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/health", nil)
@@ -32,8 +32,4 @@ func TestHealthCheck(t *testing.T) {
 	if body["status"] != "ok" {
 		t.Fatalf(`body["status"] = %q, want "ok"`, body["status"])
 	}
-}
-
-func TestGetHandler(t *testing.T) {
-	t.Skip("TODO: write once the GET /tickets handler exists")
 }

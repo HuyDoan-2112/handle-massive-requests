@@ -6,11 +6,19 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-func SetupRouter() *gin.Engine {
+func SetupRouter(tickets TicketService) *gin.Engine {
 	r := gin.New()
 	r.Use(gin.Recovery())
 
 	r.GET("/health", health)
+
+	h := &ticketHandler{svc: tickets}
+	v1 := r.Group("/api/v1")
+	v1.GET("/tickets", h.search)
+	v1.POST("/tickets", h.create)
+	v1.GET("/tickets/:id", h.get)
+	v1.PATCH("/tickets/:id", h.update)
+	v1.DELETE("/tickets/:id", h.delete)
 
 	return r
 }
