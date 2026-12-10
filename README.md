@@ -22,4 +22,14 @@ make run    # API on :8080  →  curl localhost:8080/health
 make test
 ```
 
+## Lint and format
+
+Needs [golangci-lint](https://golangci-lint.run) v2 (`brew install golangci-lint`). Settings live in `.golangci.yml`.
+
+```bash
+make fmt    # gofmt + goimports
+make lint   # golangci-lint run
+make check  # format check, vet, lint and tests; run before every commit
+```
+
 ## Team

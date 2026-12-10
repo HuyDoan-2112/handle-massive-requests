@@ -1,4 +1,4 @@
-.PHONY: run test fmt tidy up down reset db-tables
+.PHONY: run test fmt lint check tidy up down reset db-tables
 
 run:
 	go run ./cmd/api
@@ -6,8 +6,19 @@ run:
 test:
 	go test ./...
 
+# gofmt + goimports, settings in .golangci.yml
 fmt:
-	gofmt -w .
+	golangci-lint fmt
+
+lint:
+	golangci-lint run
+
+# Run before every commit.
+check:
+	@test -z "$$(golangci-lint fmt --diff)" || (golangci-lint fmt --diff; echo "run: make fmt"; exit 1)
+	go vet ./...
+	golangci-lint run
+	go test ./...
 
 tidy:
 	go mod tidy
