@@ -31,15 +31,11 @@ func run(ctx context.Context) error {
 		return err
 	}
 
-	conn, err := db.NewDB(cfg.PostgresURL)
+	pool, err := db.NewPool(ctx, cfg.PostgresURL)
 	if err != nil {
 		return fmt.Errorf("connect database: %w", err)
 	}
-	defer func() {
-		if err := conn.Close(context.Background()); err != nil {
-			log.Printf("close database: %v", err)
-		}
-	}()
+	defer pool.Close()
 
 	srv := &http.Server{
 		Addr:              fmt.Sprintf(":%d", cfg.Port),
