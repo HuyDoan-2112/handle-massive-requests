@@ -4,11 +4,6 @@ import (
 	"context"
 	"fmt"
 	"log"
-	"net/http"
-	"os"
-	"os/signal"
-	"syscall"
-	"time"
 
 	"github.com/HuyDoan-2112/cdc-cache-invalidation/internal/config"
 	"github.com/HuyDoan-2112/cdc-cache-invalidation/internal/db"
@@ -16,50 +11,19 @@ import (
 )
 
 func main() {
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	err := run(ctx)
-	stop()
-	if err != nil {
-		log.Printf("api: %v", err)
-		os.Exit(1)
-	}
-}
-
-func run(ctx context.Context) error {
 	cfg, err := config.Load()
 	if err != nil {
-		return err
+		log.Fatalf("load config: %v", err)
 	}
 
-	pool, err := db.NewPool(ctx, cfg.PostgresURL)
+	pool, err := db.NewPool(context.Background(), cfg.PostgresURL)
 	if err != nil {
-		return fmt.Errorf("connect database: %w", err)
-	}
-	defer pool.Close()
-
-	srv := &http.Server{
-		Addr:              fmt.Sprintf(":%d", cfg.Port),
-		Handler:           handler.SetupRouter(),
-		ReadHeaderTimeout: 5 * time.Second,
+		log.Fatalf("connect database: %v", err)
 	}
 
-	serveErr := make(chan error, 1)
-	go func() {
-		log.Printf("listening on %s", srv.Addr)
-		serveErr <- srv.ListenAndServe()
-	}()
-
-	select {
-	case err := <-serveErr:
-		return fmt.Errorf("serve http: %w", err)
-	case <-ctx.Done():
+	r := handler.SetupRouter()
+	if err := r.Run(fmt.Sprintf(":%d", cfg.Port)); err != nil {
+		pool.Close()
+		log.Fatalf("run server: %v", err)
 	}
-
-	log.Println("shutting down")
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	if err := srv.Shutdown(shutdownCtx); err != nil {
-		return fmt.Errorf("shutdown http: %w", err)
-	}
-	return nil
 }
