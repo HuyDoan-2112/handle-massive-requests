@@ -6,14 +6,12 @@ run:
 test:
 	go test ./...
 
-# gofmt + goimports, settings in .golangci.yml
 fmt:
 	golangci-lint fmt
 
 lint:
 	golangci-lint run
 
-# Run before every commit.
 check:
 	@test -z "$$(golangci-lint fmt --diff)" || (golangci-lint fmt --diff; echo "run: make fmt"; exit 1)
 	go vet ./...
