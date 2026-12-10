@@ -25,7 +25,11 @@ func main() {
 	if err != nil {
 		log.Fatalf("failed to connect to database: %v", err)
 	}
-	defer conn.Close(context.Background())
+	defer func() {
+		if err := conn.Close(context.Background()); err != nil {
+			log.Printf("close database: %v", err)
+		}
+	}()
 
 	srv := &http.Server{
 		Addr:              fmt.Sprintf(":%s", cfg.Port),
