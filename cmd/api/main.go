@@ -2,52 +2,32 @@ package main
 
 import (
 	"context"
-	"errors"
 	"fmt"
+	"log"
+
 	"github.com/HuyDoan-2112/cdc-cache-invalidation/internal/config"
 	"github.com/HuyDoan-2112/cdc-cache-invalidation/internal/db"
-	"github.com/HuyDoan-2112/cdc-cache-invalidation/internal/httpapi"
-	"log"
-	"net/http"
-	"os"
-	"os/signal"
-	"syscall"
-	"time"
+	"github.com/HuyDoan-2112/cdc-cache-invalidation/internal/handler"
+	"github.com/HuyDoan-2112/cdc-cache-invalidation/internal/ticket"
 )
 
 func main() {
-	cfg, err := config.LoadConfig()
+	cfg, err := config.Load()
 	if err != nil {
-		log.Fatalf("failed to load config: %v", err)
+		log.Fatalf("load config: %v", err)
 	}
-	conn, err := db.NewDB(cfg.PostgresURL)
+
+	pool, err := db.NewPool(context.Background(), cfg.PostgresURL)
 	if err != nil {
-		log.Fatalf("failed to connect to database: %v", err)
-	}
-	defer conn.Close(context.Background())
-
-	srv := &http.Server{
-		Addr:              fmt.Sprintf(":%s", cfg.Port),
-		Handler:           httpapi.SetupRouter(),
-		ReadHeaderTimeout: 5 * time.Second,
+		log.Fatalf("connect database: %v", err)
 	}
 
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
-
-	go func() {
-		log.Printf("listening on %s", cfg.Port)
-		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			log.Fatalf("server: %v", err)
-		}
-	}()
-
-	<-ctx.Done()
-	log.Println("shutting down")
-
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	if err := srv.Shutdown(shutdownCtx); err != nil {
-		log.Printf("shutdown: %v", err)
+	repo := ticket.NewRepository(pool)
+	svc := ticket.NewService(repo)
+	tickets := ticket.NewHandler(svc)
+	r := handler.SetupRouter(tickets)
+	if err := r.Run(fmt.Sprintf(":%d", cfg.Port)); err != nil {
+		pool.Close()
+		log.Fatalf("run server: %v", err)
 	}
 }
